@@ -2,6 +2,8 @@ import * as repo from "./match.repository.js";
 
 export const READY_TIMEOUT_MS = 10_000;
 export const RECONNECT_GRACE_MS = 20_000;
+export const MATCH_RETENTION_MS = 5 * 60_000;
+
 const readyTimers = new Map(); // matchId -> { timer, deadline }
 const flagTimers = new Map(); // matchId -> timeout for the side to move
 
@@ -11,6 +13,13 @@ let onEnd = () => {};
 // socket layer registers this to emit match:ended (also fires on timer expiry)
 export const setEndListener = (fn) => {
   onEnd = fn;
+};
+
+let saveResult = () => {};
+
+// statistics will register here; receives every ended match, including aborted ones
+export const setResultSaver = (fn) => {
+  saveResult = fn;
 };
 
 const opponent = (color) => (color === "white" ? "black" : "white");
@@ -100,8 +109,14 @@ const endMatch = (match, winner, reason) => {
   clearReadyTimer(match.matchId);
   clearFlagTimer(match.matchId);
   repo.release(match);
+  setTimeout(() => repo.remove(match.matchId), MATCH_RETENTION_MS).unref();
   // defer so a move's `move:made` is emitted before `match:ended`
   queueMicrotask(() => onEnd(match));
+
+  // runs after onEnd; a failed save (sync or async) must not crash the server
+  Promise.resolve()
+    .then(() => saveResult(match))
+    .catch((err) => console.error("save result failed", match.matchId, err));
 };
 
 export const createMatch = (matchFound) => {

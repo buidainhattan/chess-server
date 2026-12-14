@@ -13,11 +13,13 @@ import {
   handleDisconnect,
   handleReconnect,
   setEndListener,
+  setResultSaver,
   isStale,
   getForSync,
   opponentGraceMs,
   RECONNECT_GRACE_MS,
   READY_TIMEOUT_MS,
+  MATCH_RETENTION_MS,
 } from "./match.service.js";
 import { INITIAL_TIME_MS } from "./match.repository.js";
 
@@ -294,5 +296,32 @@ test("clock snapshot shows the running side", () => {
   resign(w);
   assert.equal(clockOf(match).running, null);
   assert.equal(clockOf(match).white, INITIAL_TIME_MS - 2_000);
+  mock.restoreAll();
+});
+
+test("ended match is removed after the retention window", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const { match, w } = start();
+  resign(w);
+  mock.timers.tick(MATCH_RETENTION_MS - 1);
+  assert.equal(getForSync(w, match.matchId), match);
+  mock.timers.tick(1);
+  assert.equal(getForSync(w, match.matchId), null);
+});
+
+test("save hook gets the ended match and its failure is contained", async () => {
+  const saved = [];
+  const log = mock.method(console, "error", () => {});
+  setResultSaver(async (m) => {
+    saved.push(m);
+    throw new Error("db down");
+  });
+  const { match, w } = start();
+  resign(w);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(saved, [match]);
+  assert.equal(log.mock.callCount(), 1);
+  setResultSaver(() => {});
   mock.restoreAll();
 });
