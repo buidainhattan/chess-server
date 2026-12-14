@@ -1,0 +1,127 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Matchmaking test client</title>
+  </head>
+  <body>
+    <button id="join">Join queue</button>
+    <button id="leave">Leave queue</button>
+    <button id="disconnect">Disconnect</button>
+    <button id="connect">Connect</button>
+    <br />
+    <input id="move" placeholder="e2e4 (e7e8q to promote)" size="24" />
+    <button id="send-move">Move</button>
+    <button id="resign">Resign</button>
+    <button id="draw-offer">Offer draw</button>
+    <button id="draw-accept">Accept draw</button>
+    <button id="draw-decline">Decline draw</button>
+    <label><input type="checkbox" id="auto-ready" checked /> Auto ready</label>
+    <br />
+    <input id="match-id" placeholder="matchId (optional)" size="40" />
+    <button id="sync">Sync</button>
+    <div id="countdown"></div>
+    <pre id="log"></pre>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const log = (...parts) => {
+        document.getElementById("log").textContent +=
+          parts
+            .map((p) => (typeof p === "string" ? p : JSON.stringify(p)))
+            .join(" ") + "\n";
+      };
+
+      // sessionStorage is per tab: each new tab is a new guest, a reload keeps the same one
+      const socket = io({
+        auth: (cb) => cb({ token: sessionStorage.getItem("token") }),
+      });
+
+      socket.on("connect", () => log("connected", socket.id));
+      socket.on("disconnect", (reason) => log("disconnected", reason));
+      socket.on("connect_error", (err) => log("error", err.message));
+      socket.on("session", (data) => {
+        sessionStorage.setItem("token", data.token);
+        log("session", data);
+      });
+      socket.on("match:found", (data) => log("match:found", data));
+
+      [
+        "move:made",
+        "draw:offered",
+        "draw:declined",
+        "match:state",
+        "queue:error",
+        "match:start",
+        "match:waiting",
+      ].forEach((ev) => socket.on(ev, (data) => log(ev, data ?? "")));
+
+      let countdownTimer;
+      const stopCountdown = () => {
+        clearInterval(countdownTimer);
+        document.getElementById("countdown").textContent = "";
+      };
+      socket.on("match:ended", (data) => {
+        stopCountdown();
+        log("match:ended", data);
+      });
+      socket.on("opponent:disconnected", ({ graceMs }) => {
+        log("opponent:disconnected", graceMs);
+        stopCountdown();
+        const end = Date.now() + graceMs;
+        const el = document.getElementById("countdown");
+        countdownTimer = setInterval(() => {
+          const left = Math.ceil((end - Date.now()) / 1000);
+          if (left <= 0) return stopCountdown();
+          el.textContent = `Opponent disconnected, ${left}s left`;
+        }, 250);
+      });
+      socket.on("opponent:reconnected", () => {
+        stopCountdown();
+        log("opponent:reconnected");
+      });
+
+      const on = (id, fn) =>
+        document.getElementById(id).addEventListener("click", fn);
+      on("join", () => {
+        socket.emit("queue:join");
+        log("> queue:join");
+      });
+      on("leave", () => {
+        socket.emit("queue:leave");
+        log("> queue:leave");
+      });
+      on("disconnect", () => socket.disconnect());
+      on("connect", () => socket.connect());
+      // emit with an ack so errors like illegal_move show up in the log
+      const send = (event, ...args) => {
+        log(">", event, ...args);
+        socket.emit(event, ...args, (res) => log("<", event, res));
+      };
+      on("send-move", () => {
+        const t = document.getElementById("move").value.trim();
+        send("move", {
+          from: t.slice(0, 2),
+          to: t.slice(2, 4),
+          promotion: t[4],
+        });
+      });
+      on("resign", () => send("resign"));
+      on("draw-offer", () => send("draw:offer"));
+      on("draw-accept", () => send("draw:accept"));
+      on("draw-decline", () => send("draw:decline"));
+      on("sync", () => {
+        const matchId = document.getElementById("match-id").value.trim();
+        send("match:sync", matchId ? { matchId } : {});
+      });
+
+      const ready = () => {
+        if (document.getElementById("auto-ready").checked) send("match:ready");
+      };
+      socket.on("match:found", ready);
+      socket.on("match:state", (s) => {
+        if (!s.started && s.status === "active") ready();
+      });
+    </script>
+  </body>
+</html>
