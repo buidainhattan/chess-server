@@ -87,7 +87,10 @@ export const registerMatchHandlers = (io, socket) => {
       if (res.error) return res;
       const { match, justStarted } = res;
       if (justStarted)
-        io.to(sockets(match)).emit("match:start", { matchId: match.matchId });
+        io.to(sockets(match)).emit("match:start", {
+          matchId: match.matchId,
+          clock: service.clockOf(match),
+        });
       else if (!match.started)
         socket.emit("match:waiting", {
           matchId: match.matchId,
