@@ -21,3 +21,16 @@ export const createResultSaver = (repo) => async (match) => {
     endedAt: match.endedAt,
   });
 };
+
+const clamp = (n, min, max, fallback) =>
+  Number.isInteger(n) ? Math.min(Math.max(n, min), max) : fallback;
+
+export const createStatsReader = (repo) => ({
+  getRecord: (userId) => repo.getRecord(userId),
+  getHistory: (userId, { limit, offset } = {}) =>
+    repo.getHistory(userId, {
+      limit: clamp(limit, 1, 100, 20),
+      offset: clamp(offset, 0, Infinity, 0),
+    }),
+  getGame: (id) => repo.getGame(id),
+});

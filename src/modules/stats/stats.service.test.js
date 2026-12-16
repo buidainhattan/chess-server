@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createResultSaver } from "./stats.service.js";
+import { createResultSaver, createStatsReader } from "./stats.service.js";
 
 const fakeMatch = (overrides = {}, whiteUserId = null, blackUserId = null) => ({
   matchId: "m1",
@@ -43,4 +43,15 @@ test("skips a match that never started", async () => {
   const { saved, save } = setup();
   await save(fakeMatch({ started: false, reason: "aborted" }, "u1", "u2"));
   assert.equal(saved.length, 0);
+});
+
+test("history paging is clamped", async () => {
+  let args;
+  const reader = createStatsReader({
+    getHistory: async (_id, paging) => ((args = paging), []),
+  });
+  await reader.getHistory("u1", { limit: 1000, offset: -5 });
+  assert.deepEqual(args, { limit: 100, offset: 0 });
+  await reader.getHistory("u1");
+  assert.deepEqual(args, { limit: 20, offset: 0 });
 });
