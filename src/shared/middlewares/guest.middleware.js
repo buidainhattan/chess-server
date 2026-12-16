@@ -12,6 +12,6 @@ export const guestMiddleware = (socket, next) => {
     sessions.set(token, guestId);
   }
 
-  socket.data = { token, guestId };
+   socket.data = { token, guestId, userId: null }; // login will set userId later
   next();
 };

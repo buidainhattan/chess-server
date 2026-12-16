@@ -325,3 +325,11 @@ test("save hook gets the ended match and its failure is contained", async () => 
   setResultSaver(() => {});
   mock.restoreAll();
 });
+
+test("records start and end dates", () => {
+  const { match, w } = start();
+  assert.ok(match.startedAt instanceof Date);
+  assert.equal(match.endedAt, null);
+  resign(w);
+  assert.ok(match.endedAt instanceof Date);
+});

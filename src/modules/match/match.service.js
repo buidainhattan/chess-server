@@ -101,6 +101,7 @@ const endMatch = (match, winner, reason) => {
   }
 
   match.status = "ended";
+  match.endedAt = new Date();
   match.winner = winner;
   match.reason = reason;
   match.drawOffer = null;
@@ -142,6 +143,7 @@ export const markReady = (guestId) => {
   match.ready[color] = true;
   const justStarted = match.ready.white && match.ready.black;
   if (justStarted) {
+    match.startedAt = new Date();
     match.turnStartedAt = performance.now();
     scheduleFlag(match);
     match.started = true;

@@ -55,3 +55,14 @@ test("guest in a match cannot requeue", () => {
   resign("g1"); // frees both players
   assert.equal(joinQueue("g1", "s1"), null);
 });
+
+test("userId reaches the match players, guests get null", () => {
+  joinQueue("g1", "s1", "u1");
+  const found = joinQueue("g2", "s2");
+  const match = createMatch(found);
+  assert.equal(match.players.white.userId, "u1");
+  assert.equal(match.players.black.userId, null);
+  markReady("g1");
+  markReady("g2");
+  resign("g1"); // frees both players
+});

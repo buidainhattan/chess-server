@@ -17,6 +17,8 @@ export const create = ({ matchId, white, black }) => {
     started: false,
     clock: { white: INITIAL_TIME_MS, black: INITIAL_TIME_MS }, // ms left
     turnStartedAt: null, // performance.now() when the running turn began
+    startedAt: null, // Date
+    endedAt: null, // Date
     status: "active", // "active" | "ended"
     winner: null, // "white" | "black" | null (null = draw, check status)
     reason: null, // "checkmate" | "resign" | "abandoned" | "draw_agreed" | ...

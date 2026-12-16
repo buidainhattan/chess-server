@@ -2,11 +2,11 @@ import * as service from "./matchmaking.service.js";
 import { createMatch } from "../match/match.service.js";
 
 export const registerMatchmakingHandlers = (io, socket) => {
-  const { guestId } = socket.data;
+  const { guestId, userId } = socket.data;
   const leave = () => service.leaveQueue(guestId, socket.id);
 
   socket.on("queue:join", () => {
-    const result = service.joinQueue(guestId, socket.id);
+    const result = service.joinQueue(guestId, socket.id, userId);
     if (!result) return;
     if (result.error)
       return socket.emit("queue:error", { error: result.error });
