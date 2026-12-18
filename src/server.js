@@ -7,8 +7,10 @@ import {
   registerMatchEndNotifier,
   registerMatchHandlers,
 } from "./modules/match/match.socket.js";
+import { createStatsRouter } from "./modules/stats/stats.route.js";
 
-export const createServer = () => {
+export const createServer = ({ statsReader, authenticate } = {}) => {
+  if (statsReader) app.use(createStatsRouter(statsReader, { authenticate }));
   const server = http.createServer(app);
   const io = new Server(server);
 
