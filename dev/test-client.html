@@ -21,6 +21,19 @@
     <input id="match-id" placeholder="matchId (optional)" size="40" />
     <button id="sync">Sync</button>
     <div id="countdown"></div>
+    <h3>Stats</h3>
+    <input id="user-id" placeholder="userId" value="seed-alice" />
+    <input id="limit" placeholder="limit" size="5" />
+    <input id="offset" placeholder="offset" size="5" />
+    <button id="user-record">Record</button>
+    <button id="user-history">History</button>
+    <button id="me-record">My record</button>
+    <button id="me-history">My history</button>
+    <br />
+    <input id="game-id" placeholder="gameId" value="seed-game-1" />
+    <button id="game">Game</button>
+    <div id="stats-status"></div>
+    <div id="stats-out" style="overflow-x: auto"></div>
     <pre id="log"></pre>
 
     <script src="/socket.io/socket.io.js"></script>
@@ -122,6 +135,66 @@
       socket.on("match:state", (s) => {
         if (!s.started && s.status === "active") ready();
       });
+
+      const value = (id) => document.getElementById(id).value.trim();
+
+      const isObject = (v) => v !== null && typeof v === "object";
+
+      // Arrays of objects and nested objects become tables, everything else is text
+      const render = (data) => {
+        if (Array.isArray(data) && !data.every(isObject)) return data.join(" ");
+        if (!isObject(data)) return String(data);
+
+        const rows = Array.isArray(data) ? data : [data];
+        if (rows.length === 0) return "(empty)";
+
+        const columns = Object.keys(rows[0]);
+        const table = document.createElement("table");
+        table.border = 1;
+        table.cellPadding = 4;
+
+        const head = table.insertRow();
+        columns.forEach((c) => {
+          const th = document.createElement("th");
+          th.textContent = c;
+          head.append(th);
+        });
+
+        rows.forEach((row) => {
+          const tr = table.insertRow();
+          columns.forEach((c) => tr.insertCell().append(render(row[c])));
+        });
+        return table;
+      };
+
+      const showStats = async (url) => {
+        const status = document.getElementById("stats-status");
+        const out = document.getElementById("stats-out");
+        out.replaceChildren();
+        try {
+          const res = await fetch(url);
+          status.textContent = `GET ${url} -> ${res.status}`;
+          out.append(render(await res.json()));
+        } catch (err) {
+          status.textContent = `GET ${url} failed: ${err.message}`;
+        }
+      };
+
+      const paging = () =>
+        new URLSearchParams(
+          ["limit", "offset"].map((k) => [k, value(k)]).filter(([, v]) => v),
+        );
+
+      const userUrl = (path) =>
+        `/users/${encodeURIComponent(value("user-id"))}/${path}`;
+
+      on("user-record", () => showStats(userUrl("record")));
+      on("user-history", () => showStats(`${userUrl("history")}?${paging()}`));
+      on("me-record", () => showStats("/me/record"));
+      on("me-history", () => showStats(`/me/history?${paging()}`));
+      on("game", () =>
+        showStats(`/games/${encodeURIComponent(value("game-id"))}`),
+      );
     </script>
   </body>
 </html>
