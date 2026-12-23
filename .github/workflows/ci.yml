@@ -26,6 +26,10 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://chess:chess@localhost:5432/chess
+      BETTER_AUTH_SECRET: ci-only-dummy-secret-not-used-anywhere-else
+      BETTER_AUTH_URL: http://localhost:3000
+      GOOGLE_CLIENT_ID: ci-dummy-client-id
+      GOOGLE_CLIENT_SECRET: ci-dummy-client-secret
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/setup@v3
