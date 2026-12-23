@@ -21,7 +21,13 @@ const game = (n, whiteUserId, blackUserId, winner, reason) => ({
 try {
   await db
     .insert(users)
-    .values([{ id: "seed-alice" }, { id: "seed-bob" }, { id: "guest" }])
+    .values(
+      ["seed-alice", "seed-bob", "guest"].map((id) => ({
+        id,
+        name: id,
+        email: `${id}@users.invalid`,
+      })),
+    )
     .onConflictDoNothing();
 
   await db

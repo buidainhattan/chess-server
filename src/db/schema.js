@@ -1,14 +1,14 @@
-import { randomUUID } from "node:crypto";
 import { pgTable, text, integer, timestamp, index } from "drizzle-orm/pg-core";
+import { users } from "./auth-schema.js";
+
+export * from "./auth-schema.js";
 
 const time = (name) => timestamp(name, { withTimezone: true, precision: 0 });
 
-export const users = pgTable("users", {
-  id: text("id").primaryKey().$defaultFn(() => randomUUID()),
-  createdAt: time("created_at").notNull().defaultNow(),
-});
-
-const player = (name) => text(name).notNull().references(() => users.id);
+const player = (name) =>
+  text(name)
+    .notNull()
+    .references(() => users.id);
 
 export const games = pgTable(
   "games",

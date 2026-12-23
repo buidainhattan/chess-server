@@ -15,6 +15,13 @@
       "when": 1797299497733,
       "tag": "0001_seed_guest",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798017487503,
+      "tag": "0002_curious_titania",
+      "breakpoints": true
     }
   ]
 }

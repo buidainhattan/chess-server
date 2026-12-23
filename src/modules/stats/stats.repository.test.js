@@ -10,6 +10,7 @@ const { db, pool } = createDb();
 const repo = createStatsRepository(db);
 after(() => pool.end()); // otherwise node --test never exits
 
+const mkUser = (id) => ({ id, name: id, email: `${id}@users.invalid` });
 const mkGame = (id, whiteUserId, blackUserId, winner, second) => ({
   id,
   whiteUserId,
@@ -26,7 +27,7 @@ const mkGame = (id, whiteUserId, blackUserId, winner, second) => ({
 test("insertGame stores a game once", async () => {
   const userId = `test-${randomUUID()}`;
   const id = randomUUID();
-  await db.insert(users).values({ id: userId });
+  await db.insert(users).values(mkUser(userId));
   const game = {
     id,
     whiteUserId: userId,
@@ -55,7 +56,7 @@ test("insertGame stores a game once", async () => {
 test("record and history are calculated from saved games", async () => {
   const [a, b] = [`test-${randomUUID()}`, `test-${randomUUID()}`];
   const ids = [randomUUID(), randomUUID(), randomUUID()];
-  await db.insert(users).values([{ id: a }, { id: b }]);
+  await db.insert(users).values([mkUser(a), mkUser(b)]);
   try {
     await db.insert(games).values([
       mkGame(ids[0], a, b, "white", 0), // a beats b
