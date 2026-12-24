@@ -9,8 +9,17 @@ let io;
 let url;
 const clients = [];
 
+const auth = {
+  api: {
+    getSession: async ({ headers }) => {
+      const id = headers.get("x-test-user");
+      return id ? { user: { id } } : null;
+    },
+  },
+};
+
 before(async () => {
-  const app = createServer();
+  const app = createServer({ auth });
   io = app.io;
   await new Promise((resolve) => app.server.listen(0, resolve));
   url = `http://localhost:${app.server.address().port}`;
@@ -31,9 +40,10 @@ afterEach(async () => {
 });
 
 // buffers every event, so none is missed before a test asks for it
-const connect = async (token) => {
+const connect = async (token, user) => {
   const socket = connectClient(url, {
     auth: { token },
+    extraHeaders: user ? { "x-test-user": user } : {},
     transports: ["websocket"],
     forceNew: true,
     reconnection: false,
@@ -300,5 +310,38 @@ describe("socket", { timeout: 5_000 }, () => {
     now = INITIAL_TIME_MS;
     assert.deepEqual(await move(white, "e2e4"), { error: "time_out" });
     assert.equal((await white.next("match:ended")).reason, "timeout");
+  });
+
+  test("an account resumes its match from another browser", async () => {
+    const white = await connect(undefined, "u1");
+    const black = await connect(undefined, "u2");
+    await join(white, black);
+    await ready(white, black);
+    await move(white, "e2e4");
+
+    const other = await connect(undefined, "u1"); // no guest token
+    const state = await other.next("match:state");
+    assert.equal(state.color, "white");
+    assert.deepEqual(state.moves, ["e4"]);
+    assert.deepEqual(await white.send("resign"), { error: "stale_session" });
+    assert.deepEqual(await other.send("resign"), { ok: true });
+  });
+
+  test("an account is not matched against itself", async () => {
+    const first = await connect(undefined, "u3");
+    const second = await connect(undefined, "u3");
+    first.socket.emit("queue:join");
+    await first.flush();
+    second.socket.emit("queue:join");
+    await second.flush();
+    assert.equal(first.has("match:found"), false);
+    assert.equal(second.has("match:found"), false);
+
+    const opponent = await connect(undefined, "u4");
+    opponent.socket.emit("queue:join");
+    await second.next("match:found"); // the latest tab gets the seat
+    await opponent.next("match:found");
+    await first.flush();
+    assert.equal(first.has("match:found"), false);
   });
 });

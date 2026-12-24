@@ -13,5 +13,5 @@ export const takePair = () => {
     guestId,
     socketId,
     userId,
-  }));s
+  }));
 };
