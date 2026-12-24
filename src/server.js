@@ -1,6 +1,6 @@
 import http from "node:http";
 import { Server } from "socket.io";
-import app from "./app.js";
+import { createApp } from "./app.js";
 import { guestMiddleware } from "./shared/middlewares/guest.middleware.js";
 import { registerMatchmakingHandlers } from "./modules/matchmaking/matchmaking.socket.js";
 import {
@@ -9,7 +9,8 @@ import {
 } from "./modules/match/match.socket.js";
 import { createStatsRouter } from "./modules/stats/stats.route.js";
 
-export const createServer = ({ statsReader, authenticate } = {}) => {
+export const createServer = ({ statsReader, authenticate, authHandler } = {}) => {
+  const app = createApp({ authHandler });
   if (statsReader) app.use(createStatsRouter(statsReader, { authenticate }));
   const server = http.createServer(app);
   const io = new Server(server);
