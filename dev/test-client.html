@@ -21,6 +21,17 @@
     <input id="match-id" placeholder="matchId (optional)" size="40" />
     <button id="sync">Sync</button>
     <div id="countdown"></div>
+    <h3>Account</h3>
+    <div id="auth-status">Checking session...</div>
+    <input id="auth-name" placeholder="display name (sign up)" />
+    <input id="auth-email" type="email" placeholder="email" />
+    <input id="auth-password" type="password" placeholder="password" />
+    <br />
+    <button id="sign-up">Sign up</button>
+    <button id="sign-in">Sign in</button>
+    <button id="sign-out">Sign out</button>
+    <button id="google-sign-in">Sign in with Google</button>
+    <button id="google-link">Link Google</button>
     <h3>Stats</h3>
     <input id="user-id" placeholder="userId" value="seed-alice" />
     <input id="limit" placeholder="limit" size="5" />
@@ -184,6 +195,71 @@
         new URLSearchParams(
           ["limit", "offset"].map((k) => [k, value(k)]).filter(([, v]) => v),
         );
+
+      const showSession = async () => {
+        const el = document.getElementById("auth-status");
+        try {
+          const res = await fetch("/api/auth/get-session");
+          const data = await res.json();
+          el.textContent = data?.user
+            ? `Signed in: ${data.user.name} <${data.user.email}> (${data.user.id})`
+            : "Guest";
+        } catch (err) {
+          el.textContent = `Session check failed: ${err.message}`;
+        }
+      };
+
+      const authPost = async (path, body = {}) => {
+        try {
+          const res = await fetch(`/api/auth/${path}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json().catch(() => null);
+          log("auth", path, res.status, res.ok ? "ok" : data);
+          return res.ok ? data : null;
+        } catch (err) {
+          log("auth", path, "failed", err.message);
+          return null;
+        }
+      };
+
+      // The socket takes its identity on connect, so reconnect after the session changes
+      const changeSession = async (path, body) => {
+        if (!(await authPost(path, body))) return;
+        socket.disconnect().connect();
+        await showSession();
+      };
+
+      const google = async (path) => {
+        const data = await authPost(path, {
+          provider: "google",
+          callbackURL: location.pathname,
+          errorCallbackURL: location.pathname,
+        });
+        if (data?.url) location.href = data.url;
+      };
+
+      const credentials = () => ({
+        email: value("auth-email"),
+        password: document.getElementById("auth-password").value,
+      });
+
+      on("sign-up", () =>
+        changeSession("sign-up/email", {
+          name: value("auth-name"),
+          ...credentials(),
+        }),
+      );
+      on("sign-in", () => changeSession("sign-in/email", credentials()));
+      on("sign-out", () => changeSession("sign-out"));
+      on("google-sign-in", () => google("sign-in/social"));
+      on("google-link", () => google("link-social"));
+
+      const authError = new URLSearchParams(location.search).get("error");
+      if (authError) log("auth error", authError);
+      showSession();
 
       const userUrl = (path) =>
         `/users/${encodeURIComponent(value("user-id"))}/${path}`;
