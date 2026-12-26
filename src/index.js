@@ -15,10 +15,15 @@ const statsRepo = createStatsRepository(db);
 setResultSaver(createResultSaver(statsRepo));
 const auth = createAuth(db);
 
+const allowedOrigins = [
+  new URL(process.env.BETTER_AUTH_URL).origin,
+  ...(process.env.ALLOWED_ORIGINS?.split(",") ?? []),
+];
 const { server } = createServer({
   statsReader: createStatsReader(statsRepo),
   authenticate: createAuthenticate(auth),
   authHandler: toNodeHandler(auth),
   auth: auth,
+  allowedOrigins: allowedOrigins,
 });
 server.listen(3000, () => console.log("Server is running on port 3000"));

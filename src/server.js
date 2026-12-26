@@ -9,11 +9,22 @@ import {
 import { createStatsRouter } from "./modules/stats/stats.route.js";
 import { createGuestMiddleware } from "./shared/middlewares/guest.middleware.js";
 
-export const createServer = ({ statsReader, authenticate, authHandler,auth } = {}) => {
+export const createServer = ({
+  statsReader,
+  authenticate,
+  authHandler,
+  auth,
+  allowedOrigins = [],
+} = {}) => {
   const app = createApp({ authHandler });
   if (statsReader) app.use(createStatsRouter(statsReader, { authenticate }));
   const server = http.createServer(app);
-  const io = new Server(server);
+  const io = new Server(server, {
+    allowRequest: (req, callback) => {
+      const { origin } = req.headers;
+      callback(null, !origin || allowedOrigins.includes(origin));
+    },
+  });
 
   io.use(createGuestMiddleware(auth));
   registerMatchEndNotifier(io);
