@@ -13,12 +13,14 @@ import { createAuthenticate } from "./shared/middlewares/auth.middleware.js";
 const { db } = createDb();
 const statsRepo = createStatsRepository(db);
 setResultSaver(createResultSaver(statsRepo));
-const auth = createAuth(db);
 
 const allowedOrigins = [
   new URL(process.env.BETTER_AUTH_URL).origin,
-  ...(process.env.ALLOWED_ORIGINS?.split(",") ?? []),
+  ...(process.env.ALLOWED_ORIGINS?.split(",")
+    .map((o) => o.trim())
+    .filter(Boolean) ?? []),
 ];
+const auth = createAuth(db, { trustedOrigins: allowedOrigins });
 const { server } = createServer({
   statsReader: createStatsReader(statsRepo),
   authenticate: createAuthenticate(auth),

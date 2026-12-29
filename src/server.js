@@ -16,10 +16,11 @@ export const createServer = ({
   auth,
   allowedOrigins = [],
 } = {}) => {
-  const app = createApp({ authHandler });
+  const app = createApp({ authHandler, allowedOrigins });
   if (statsReader) app.use(createStatsRouter(statsReader, { authenticate }));
   const server = http.createServer(app);
   const io = new Server(server, {
+    cors: { origin: allowedOrigins, credentials: true },
     allowRequest: (req, callback) => {
       const { origin } = req.headers;
       callback(null, !origin || allowedOrigins.includes(origin));

@@ -30,3 +30,29 @@ test("socket origin check", async (t) => {
   assert.equal(await canConnect(), true);
   assert.equal(await canConnect("http://evil.test"), false);
 });
+
+test("http cors headers", async (t) => {
+  const { server, io } = createServer({ allowedOrigins: ["http://good.test"] });
+  await new Promise((resolve) => server.listen(0, resolve));
+  t.after(() => io.close());
+
+  const url = `http://localhost:${server.address().port}/health`;
+
+  for (const method of ["GET", "OPTIONS"]) {
+    const good = await fetch(url, {
+      method,
+      headers: { origin: "http://good.test" },
+    });
+    assert.equal(
+      good.headers.get("access-control-allow-origin"),
+      "http://good.test",
+    );
+    assert.equal(good.headers.get("access-control-allow-credentials"), "true");
+
+    const evil = await fetch(url, {
+      method,
+      headers: { origin: "http://evil.test" },
+    });
+    assert.equal(evil.headers.get("access-control-allow-origin"), null);
+  }
+});
